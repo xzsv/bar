@@ -5,6 +5,12 @@ import BarHarness from './BarHarness.svelte'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+// happy-dom 20.14+ runs WAAPI on real timers, so a 160 ms morph really
+// takes 160 ms; wait for the batch instead of guessing with a fixed sleep.
+const untilIdle = async (): Promise<void> => {
+	for (let i = 0; i < 100 && api.phase.value !== 'idle'; i++) await sleep(20)
+}
+
 let instance: Record<string, unknown> | null = null
 
 const mountBar = (props: Record<string, unknown> = {}): void => {
@@ -82,7 +88,7 @@ test('function titles resolve from route params and morph on param change', asyn
 	// Entering a zone resolves the function title; a changed title inside
 	// the same section still morphs.
 	api.navigate('/hub/ember')
-	await sleep(150)
+	await untilIdle()
 	expect(globalThis.location.pathname).toBe('/hub/ember')
 	expect(api.phase.value).toBe('idle')
 	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Hub: ember')
