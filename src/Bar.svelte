@@ -55,7 +55,7 @@
 
 <style>
 	.bar {
-		position: relative;
+		position: var(--bar-position, relative);
 		z-index: 10;
 		display: flex;
 		align-items: center;

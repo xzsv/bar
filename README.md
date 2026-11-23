@@ -14,6 +14,25 @@ matching beyond segment prefixes.
 bun add @xzsv/bar
 ```
 
+Consuming the suite through `file:` links or a workspace? Keep one
+instance of each package: Vite resolves bar's own peer imports through
+the nearest `node_modules`, which can duplicate the router (two
+`nodeElements` maps, chrome dispatch sees nothing). Add the suite to
+`resolve.dedupe`:
+
+```ts
+resolve: {
+	dedupe: ;
+	;[
+		'svelte',
+		'@xzsv/router',
+		'@xzsv/load',
+		'@xzsv/animate',
+		'@xzsv/bar',
+	]
+}
+```
+
 Declare sections and wire the chrome callbacks so the morph joins the
 router's transition batch:
 
@@ -77,16 +96,17 @@ morph is skipped entirely.
 Bar ships scoped CSS driven by custom properties — no pipeline, no
 codegen. Override the variables anywhere outside the bar:
 
-| Variable       | Default   | Role                       |
-| -------------- | --------- | -------------------------- |
-| `--bar-bg`     | `#fff`    | background                 |
-| `--bar-fg`     | `inherit` | text color                 |
-| `--bar-height` | `56px`    | min height                 |
-| `--bar-pad`    | `20px`    | inline padding             |
-| `--bar-gap`    | `12px`    | region and content gap     |
-| `--bar-radius` | `0px`     | corner radius              |
-| `--bar-inset`  | `0`       | margin (the floating look) |
-| `--bar-shadow` | `none`    | box shadow                 |
+| Variable         | Default    | Role                         |
+| ---------------- | ---------- | ---------------------------- |
+| `--bar-bg`       | `#fff`     | background                   |
+| `--bar-fg`       | `inherit`  | text color                   |
+| `--bar-height`   | `56px`     | min height                   |
+| `--bar-pad`      | `20px`     | inline padding               |
+| `--bar-gap`      | `12px`     | region and content gap       |
+| `--bar-radius`   | `0px`      | corner radius                |
+| `--bar-inset`    | `0`        | margin (the floating look)   |
+| `--bar-shadow`   | `none`     | box shadow                   |
+| `--bar-position` | `relative` | set `sticky` for a fixed HUD |
 
 `variant="floating"` sets radius `16px`, an inset, and a soft shadow —
 the rounded pill that floats with space above the screen edge.
