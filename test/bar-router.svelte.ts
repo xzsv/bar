@@ -45,6 +45,26 @@ export function setupBarRouter(): void {
 	})
 }
 
+// Function titles fed by live route params.
+export const dynBar = createBar({
+	sections: [
+		{ match: '/hub', title: ({ params }) => (params.zone ? `Hub: ${params.zone}` : 'Hub') },
+	],
+	params: () => api.route.params as Record<string, string>,
+})
+
+export function setupDynRouter(): void {
+	api = createRouter({
+		routes: {
+			layout: TLayout,
+			'/hub': THub,
+			'/hub/:zone': THub,
+			'/battle': TBattle,
+		},
+		transitions: { chrome: dynBar.chrome, timeoutMs: 200 },
+	})
+}
+
 export function releaseMorph(): void {
 	for (const resolve of pending) resolve()
 	pending.clear()

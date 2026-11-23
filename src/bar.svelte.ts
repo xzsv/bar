@@ -7,10 +7,14 @@ import { tick } from 'svelte'
  * segment: `'/hub'` matches `/hub` and `/hub/ember`, never `/hubb`.
  * `order` is app-side data for direction-aware presets (see
  * `slide({ order })` in @xzsv/animate); bar itself never reads it.
+ *
+ * `title` may be a function of the navigation — the params getter given
+ * to `createBar` supplies the values. A changed resolved title inside
+ * the same section still morphs; an unchanged one skips the morph.
  */
 export interface BarSection {
 	match: string
-	title?: string
+	title?: string | ((ctx: { pathname: string; params: Record<string, string> }) => string)
 	order?: number
 }
 
@@ -27,6 +31,11 @@ export interface BarOptions {
 	sections: readonly BarSection[]
 	/** Choreography for the content swap. Defaults to `crossfade({ duration: 160 })`. */
 	morph?: Morph
+	/**
+	 * Live route params, read at morph time — pass `() => router.route.params`.
+	 * Titles declared as functions receive the result.
+	 */
+	params?: () => Record<string, string>
 }
 
 export interface BarState {
@@ -63,16 +72,23 @@ export function createBar(options: BarOptions): BarApi {
 
 	const state = $state<BarState>({ current: null, leaving: null })
 
+	/** Resolve a function title against the navigation context. */
+	const resolveTitle = (section: BarSection | null, pathname: string): BarSection | null => {
+		if (!section || typeof section.title !== 'function') return section
+		const params = options.params?.() ?? {}
+		return { ...section, title: section.title({ pathname, params }) }
+	}
+
 	const enter: TransitionFn = async (el, info) => {
-		const next = matchSection(sections, info.to)
+		const next = resolveTitle(matchSection(sections, info.to), info.to)
 		const prev = state.current
-		if (next && prev && next.match === prev.match) return
+		if (next && prev && next.match === prev.match && next.title === prev.title) return
 
 		state.leaving = prev
 		state.current = next
 		await tick()
 
-		const contentEl = el.querySelector<HTMLElement>('[data-bar-content]')
+		const contentEl = el.querySelector<HTMLElement>('[data-bar-layer]')
 		const leaveEl = el.querySelector<HTMLElement>('[data-bar-leave]')
 		const jobs: Promise<void>[] = []
 		if (leaveEl && prev) {

@@ -43,9 +43,15 @@ import { createRouter } from '@xzsv/router'
 
 export const bar = createBar({
 	sections: [
-		{ match: '/hub', title: 'Hub', order: 1 },
+		{
+			match: '/hub',
+			title: ({ params }) => (params.zone ? `Hub: ${params.zone}` : 'Hub'),
+			order: 1,
+		},
 		{ match: '/battle', title: 'Arena', order: 2 },
 	],
+	// Function titles receive live route params at morph time.
+	params: () => router.route.params,
 })
 
 export const router = createRouter({

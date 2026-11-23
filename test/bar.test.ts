@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'bun:test'
 import { mount, unmount } from 'svelte'
-import { api, bar, calls, releaseMorph, setupBarRouter } from './bar-router.svelte.ts'
+import { api, bar, calls, dynBar, releaseMorph, setupBarRouter, setupDynRouter } from './bar-router.svelte.ts'
 import BarHarness from './BarHarness.svelte'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -26,7 +26,7 @@ test('section resolves on boot and the morph joins the router batch', async () =
 	mountBar()
 	await sleep(60)
 	expect(calls).toEqual(['enter:/hub'])
-	expect(document.querySelector('[data-bar-content]')!.textContent!.trim()).toBe('Hub')
+	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Hub')
 	expect(bar.current?.title).toBe('Hub')
 	releaseMorph()
 	await sleep(100)
@@ -36,15 +36,20 @@ test('section resolves on boot and the morph joins the router batch', async () =
 	await sleep(60)
 	// The gated morph holds the router in duringRender: bar owns timing.
 	expect(api.phase.value).toBe('duringRender')
-	expect(document.querySelector('[data-bar-content]')!.textContent!.trim()).toBe('Arena')
+	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Arena')
 	expect(document.querySelector('[data-bar-leave]')?.textContent?.trim()).toBe('Hub')
+	// Both layers stack inside the same center region so the crossfade
+	// overlaps instead of shifting.
+	const content = document.querySelector('[data-bar-content]')!
+	expect(content.querySelector('[data-bar-leave]')).toBeTruthy()
+	expect(content.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Arena')
 	expect(calls).toEqual(['enter:/hub', 'leave', 'enter:/battle'])
 
 	releaseMorph()
 	await sleep(120)
 	expect(api.phase.value).toBe('idle')
 	expect(document.querySelector('[data-bar-leave]')).toBeNull()
-	expect(document.querySelector('[data-bar-content]')!.textContent!.trim()).toBe('Arena')
+	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Arena')
 })
 
 test('navigating within a section keeps the bar put and skips the morph', async () => {
@@ -60,6 +65,32 @@ test('navigating within a section keeps the bar put and skips the morph', async 
 	expect(calls).toEqual([])
 	expect(bar.current?.title).toBe('Hub')
 	expect(api.phase.value).toBe('idle')
+})
+
+test('function titles resolve from route params and morph on param change', async () => {
+	history.pushState({}, '', 'http://localhost/hub')
+	setupDynRouter()
+	const target = document.body.appendChild(document.createElement('div'))
+	instance = mount(BarHarness, { target, props: { useDyn: true } }) as unknown as Record<
+		string,
+		unknown
+	>
+	await sleep(60)
+	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Hub')
+	expect(dynBar.current?.title).toBe('Hub')
+
+	// Entering a zone resolves the function title; a changed title inside
+	// the same section still morphs.
+	api.navigate('/hub/ember')
+	await sleep(150)
+	expect(globalThis.location.pathname).toBe('/hub/ember')
+	expect(api.phase.value).toBe('idle')
+	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Hub: ember')
+	expect(dynBar.current?.title).toBe('Hub: ember')
+
+	api.navigate('/hub/glass')
+	await sleep(150)
+	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Hub: glass')
 })
 
 test('variant and unstyled render through the style contract', async () => {

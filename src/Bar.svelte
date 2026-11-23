@@ -37,17 +37,17 @@
 		<div class='region' data-bar-start>{@render start()}</div>
 	{/if}
 	<div class='region center' data-bar-content>
+		{#if bar.leaving && !center}
+			<span class='layer-leaving' data-bar-leave aria-hidden='true'>{
+				bar.leaving.title
+			}</span>
+		{/if}
 		{#if center}
 			{@render center()}
 		{:else if bar.current?.title}
-			{bar.current.title}
+			<span class='layer' data-bar-layer>{bar.current.title}</span>
 		{/if}
 	</div>
-	{#if bar.leaving && !center}
-		<div class='region center leaving' data-bar-leave aria-hidden='true'>
-			{bar.leaving.title}
-		</div>
-	{/if}
 	{#if end}
 		<div class='region end' data-bar-end>{@render end()}</div>
 	{/if}
@@ -87,9 +87,11 @@
 		justify-content: center;
 	}
 
-	.leaving {
+	.layer-leaving {
 		position: absolute;
 		inset: 0;
+		display: flex;
+		align-items: center;
 		justify-content: center;
 	}
 
