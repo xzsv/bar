@@ -52,6 +52,15 @@ export interface BarApi extends BarState {
 	 * settles (bounded by the router's `timeoutMs`).
 	 */
 	chrome: { enter: TransitionFn; leave: TransitionFn }
+	/**
+	 * Resolve the current section's title again without navigating, for
+	 * data that arrives after the navigation (a chapter name read from a
+	 * store that was still loading) or when the display language changes.
+	 * Morphs only when the resolved title differs from the shown one.
+	 * Resolves when that morph ends; resolves at once when nothing is
+	 * shown yet or the title is unchanged.
+	 */
+	retitle: () => Promise<void>
 }
 
 /** Segment-aware longest-prefix match over the section list. */
@@ -79,17 +88,18 @@ export function createBar(options: BarOptions): BarApi {
 		return { ...section, title: section.title({ pathname, params }) }
 	}
 
-	const enter: TransitionFn = async (el, info) => {
-		const next = resolveTitle(matchSection(sections, info.to), info.to)
-		const prev = state.current
-		if (next && prev && next.match === prev.match && next.title === prev.title) return
+	/** The chrome element of the last navigation; `null` until the bar has rendered once. */
+	let host: HTMLElement | null = null
+	/** Pathname and id of that navigation: what `retitle` resolves against. */
+	let shown: { path: string; navigationId: number } | null = null
 
+	const swap = async (prev: BarSection | null, next: BarSection | null, info: RouteNodeInfo) => {
 		state.leaving = prev
 		state.current = next
 		await tick()
 
-		const contentEl = el.querySelector<HTMLElement>('[data-bar-layer]')
-		const leaveEl = el.querySelector<HTMLElement>('[data-bar-leave]')
+		const contentEl = host?.querySelector<HTMLElement>('[data-bar-layer]') ?? null
+		const leaveEl = host?.querySelector<HTMLElement>('[data-bar-leave]') ?? null
 		const jobs: Promise<void>[] = []
 		if (leaveEl && prev) {
 			jobs.push(
@@ -100,6 +110,23 @@ export function createBar(options: BarOptions): BarApi {
 		}
 		if (contentEl) jobs.push(Promise.resolve(morph.enter(contentEl, info)))
 		await Promise.all(jobs)
+	}
+
+	const enter: TransitionFn = async (el, info) => {
+		host = el
+		shown = { path: info.to, navigationId: info.navigationId }
+		const next = resolveTitle(matchSection(sections, info.to), info.to)
+		const prev = state.current
+		if (next && prev && next.match === prev.match && next.title === prev.title) return
+		await swap(prev, next, info)
+	}
+
+	const retitle = async (): Promise<void> => {
+		if (host === null || shown === null) return
+		const next = resolveTitle(matchSection(sections, shown.path), shown.path)
+		const prev = state.current
+		if (prev === null || next === null || next.title === prev.title) return
+		await swap(prev, next, { depth: -1, key: 0, from: shown.path, to: shown.path, navigationId: shown.navigationId })
 	}
 
 	// The enter callback choreographs the whole swap; a separate leave
@@ -115,6 +142,7 @@ export function createBar(options: BarOptions): BarApi {
 			return state.leaving
 		},
 		chrome: { enter, leave },
+		retitle,
 	}
 	return api
 }

@@ -94,8 +94,38 @@ out-of-flow leave layer, animates both layers with the morph preset,
 and resolves when they settle. A navigation is not "done" until the
 bar is done.
 
-Navigating within a section (`/hub` → `/hub/ember`) swaps nothing: the
-morph is skipped entirely.
+Navigating within a section (`/hub` → `/hub/ember`) swaps nothing when
+the resolved title is the same; a function title that resolves
+differently (`Hub` → `Hub: ember`) morphs like a section change.
+
+### Titles that change without a navigation
+
+Titles are resolved once per navigation. When the data behind a title
+arrives later (a chapter name read from a store that was still loading)
+or the display language changes, call `bar.retitle()`. It resolves the
+current section's title again and morphs only when it differs from what
+is shown:
+
+```ts
+// routes.svelte.ts
+export const bar = createBar({
+	sections: [
+		{
+			match: '/chapter',
+			title: ({ params }) => chapterTitle(params.id), // may still be loading
+			order: 1,
+		},
+	],
+	params: () => router.route.params,
+})
+
+// Shell.svelte — the map and the locale are reactive reads.
+$effect(() => {
+	void app.content.map
+	void i18n.locale
+	void bar.retitle()
+})
+```
 
 ## Styling contract
 

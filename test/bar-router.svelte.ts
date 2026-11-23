@@ -65,6 +65,22 @@ export function setupDynRouter(): void {
 	})
 }
 
+// A title that changes while the route stays put: its data arrives late.
+export const late = { chapter: 'Loading…' }
+export const lateBar = createBar({ sections: [{ match: '/hub', title: () => late.chapter }] })
+
+export function setupLateRouter(): void {
+	api = createRouter({
+		routes: {
+			layout: TLayout,
+			'/hub': THub,
+			'/hub/:zone': THub,
+			'/battle': TBattle,
+		},
+		transitions: { chrome: lateBar.chrome, timeoutMs: 200 },
+	})
+}
+
 export function releaseMorph(): void {
 	for (const resolve of pending) resolve()
 	pending.clear()

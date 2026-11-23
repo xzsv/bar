@@ -1,6 +1,18 @@
 import { afterEach, expect, test } from 'bun:test'
 import { mount, unmount } from 'svelte'
-import { api, bar, calls, dynBar, releaseMorph, setupBarRouter, setupDynRouter } from './bar-router.svelte.ts'
+import { createBar } from '../src/index.ts'
+import {
+	api,
+	bar,
+	calls,
+	dynBar,
+	late,
+	lateBar,
+	releaseMorph,
+	setupBarRouter,
+	setupDynRouter,
+	setupLateRouter,
+} from './bar-router.svelte.ts'
 import BarHarness from './BarHarness.svelte'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -97,6 +109,40 @@ test('function titles resolve from route params and morph on param change', asyn
 	api.navigate('/hub/glass')
 	await sleep(150)
 	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Hub: glass')
+})
+
+test('retitle morphs when a title changes without a navigation', async () => {
+	history.pushState({}, '', 'http://localhost/hub')
+	setupLateRouter()
+	const target = document.body.appendChild(document.createElement('div'))
+	instance = mount(BarHarness, { target, props: { useLate: true } }) as unknown as Record<
+		string,
+		unknown
+	>
+	// The router is idle until the mount effects start the first navigation.
+	await sleep(60)
+	await untilIdle()
+	const layer = () => document.querySelector('[data-bar-layer]')?.textContent?.trim()
+	expect(layer()).toBe('Loading…')
+
+	// The chapter name arrives after the navigation settled.
+	late.chapter = 'The Variable Grove'
+	await lateBar.retitle()
+	expect(layer()).toBe('The Variable Grove')
+	expect(lateBar.current?.title).toBe('The Variable Grove')
+	expect(globalThis.location.pathname).toBe('/hub')
+	expect(api.phase.value).toBe('idle')
+
+	// An unchanged title skips the morph; the promise still resolves.
+	await lateBar.retitle()
+	expect(layer()).toBe('The Variable Grove')
+})
+
+test('retitle before the bar has rendered is a no-op', async () => {
+	const fresh = createBar({ sections: [{ match: '/', title: () => 'x' }] })
+	expect(fresh.current).toBe(null)
+	await fresh.retitle()
+	expect(fresh.current).toBe(null)
 })
 
 test('variant and unstyled render through the style contract', async () => {
