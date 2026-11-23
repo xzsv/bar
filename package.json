@@ -1,0 +1,29 @@
+{
+	"name": "@xzsv/bar",
+	"version": "0.1.0",
+	"description": "Persistent HUD bar whose contents morph with route changes, built on @xzsv/router chrome transitions and @xzsv/animate presets",
+	"type": "module",
+	"license": "MIT",
+	"exports": "./src/index.ts",
+	"files": [
+		"src"
+	],
+	"scripts": {
+		"test": "bun test --conditions browser",
+		"check": "tsc --noEmit && svelte-check-native --tsconfig ./tsconfig.json"
+	},
+	"peerDependencies": {
+		"@xzsv/animate": ">=0.2.0",
+		"@xzsv/router": ">=0.4.0",
+		"svelte": "^5.29.0"
+	},
+	"devDependencies": {
+		"@happy-dom/global-registrator": "^20.11.2",
+		"@xzsv/animate": "file:../animate",
+		"@xzsv/router": "file:../router",
+		"happy-dom": "^20.11.2",
+		"svelte": "^5.56.9",
+		"svelte-check-native": "^1.4.0",
+		"typescript": "^7.0.2"
+	}
+}

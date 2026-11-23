@@ -1,0 +1,51 @@
+import { createRouter } from '@xzsv/router'
+import { createBar } from '../src/bar.svelte.ts'
+import TBattle from './TBattle.svelte'
+import THub from './THub.svelte'
+import TLayout from './TLayout.svelte'
+
+export const calls: string[] = []
+const pending = new Set<() => void>()
+
+export const gatedMorph = {
+	enter: async (_el: HTMLElement, info: { to: string }) => {
+		calls.push(`enter:${info.to}`)
+		await new Promise<void>((resolve) => {
+			pending.add(resolve)
+		})
+	},
+	leave: async () => {
+		calls.push('leave')
+		await new Promise<void>((resolve) => {
+			pending.add(resolve)
+		})
+	},
+}
+
+export const bar = createBar({
+	sections: [
+		{ match: '/hub', title: 'Hub' },
+		{ match: '/battle', title: 'Arena', order: 2 },
+	],
+	morph: gatedMorph,
+})
+
+export let api: ReturnType<typeof createRouter>
+
+export function setupBarRouter(): void {
+	calls.length = 0
+	api = createRouter({
+		routes: {
+			layout: TLayout,
+			'/hub': THub,
+			'/hub/:zone': THub,
+			'/battle': TBattle,
+		},
+		transitions: { chrome: bar.chrome, timeoutMs: 200 },
+	})
+}
+
+export function releaseMorph(): void {
+	for (const resolve of pending) resolve()
+	pending.clear()
+}

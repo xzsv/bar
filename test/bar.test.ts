@@ -1,0 +1,85 @@
+import { afterEach, expect, test } from 'bun:test'
+import { mount, unmount } from 'svelte'
+import { api, bar, calls, releaseMorph, setupBarRouter } from './bar-router.svelte.ts'
+import BarHarness from './BarHarness.svelte'
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+let instance: Record<string, unknown> | null = null
+
+const mountBar = (props: Record<string, unknown> = {}): void => {
+	history.pushState({}, '', 'http://localhost/hub')
+	setupBarRouter()
+	const target = document.body.appendChild(document.createElement('div'))
+	instance = mount(BarHarness, { target, props }) as unknown as Record<string, unknown>
+}
+
+afterEach(() => {
+	releaseMorph()
+	if (instance) unmount(instance)
+	instance = null
+	document.body.innerHTML = ''
+	history.pushState({}, '', 'http://localhost/')
+})
+
+test('section resolves on boot and the morph joins the router batch', async () => {
+	mountBar()
+	await sleep(60)
+	expect(calls).toEqual(['enter:/hub'])
+	expect(document.querySelector('[data-bar-content]')!.textContent!.trim()).toBe('Hub')
+	expect(bar.current?.title).toBe('Hub')
+	releaseMorph()
+	await sleep(100)
+	expect(api.phase.value).toBe('idle')
+
+	api.navigate('/battle')
+	await sleep(60)
+	// The gated morph holds the router in duringRender: bar owns timing.
+	expect(api.phase.value).toBe('duringRender')
+	expect(document.querySelector('[data-bar-content]')!.textContent!.trim()).toBe('Arena')
+	expect(document.querySelector('[data-bar-leave]')?.textContent?.trim()).toBe('Hub')
+	expect(calls).toEqual(['enter:/hub', 'leave', 'enter:/battle'])
+
+	releaseMorph()
+	await sleep(120)
+	expect(api.phase.value).toBe('idle')
+	expect(document.querySelector('[data-bar-leave]')).toBeNull()
+	expect(document.querySelector('[data-bar-content]')!.textContent!.trim()).toBe('Arena')
+})
+
+test('navigating within a section keeps the bar put and skips the morph', async () => {
+	mountBar()
+	await sleep(60)
+	releaseMorph()
+	await sleep(80)
+	calls.length = 0
+
+	api.navigate('/hub/ember')
+	await sleep(150)
+	expect(globalThis.location.pathname).toBe('/hub/ember')
+	expect(calls).toEqual([])
+	expect(bar.current?.title).toBe('Hub')
+	expect(api.phase.value).toBe('idle')
+})
+
+test('variant and unstyled render through the style contract', async () => {
+	mountBar({ variant: 'floating' })
+	await sleep(60)
+	const root = document.querySelector('[data-bar]')!
+	expect(root.getAttribute('data-variant')).toBe('floating')
+	expect(root.classList.contains('bar')).toBe(true)
+	expect(document.querySelector('[data-bar-start-content]')).toBeTruthy()
+	expect(document.querySelector('[data-bar-end-content]')).toBeTruthy()
+	releaseMorph()
+	await sleep(100)
+})
+
+test('unstyled drops the bar class but keeps the class passthrough', async () => {
+	mountBar({ unstyled: true, class: 'mine' })
+	await sleep(60)
+	const root = document.querySelector('[data-bar]')!
+	expect(root.classList.contains('bar')).toBe(false)
+	expect(root.classList.contains('mine')).toBe(true)
+	releaseMorph()
+	await sleep(100)
+})

@@ -1,0 +1,109 @@
+# @xzsv/bar
+
+A persistent HUD bar whose contents morph with route changes. Built on
+[@xzsv/router](https://github.com/xzsv/router) chrome transitions and
+[@xzsv/animate](https://github.com/xzsv/animate) presets.
+
+The boundary this package defends: **the router orchestrates, animate
+choreographs, bar composes.** Bar owns no animation logic and no route
+matching beyond segment prefixes.
+
+## Use it
+
+```bash
+bun add @xzsv/bar
+```
+
+Declare sections and wire the chrome callbacks so the morph joins the
+router's transition batch:
+
+```ts
+// routes.svelte.ts
+import { createBar } from '@xzsv/bar'
+import { createRouter } from '@xzsv/router'
+
+export const bar = createBar({
+	sections: [
+		{ match: '/hub', title: 'Hub', order: 1 },
+		{ match: '/battle', title: 'Arena', order: 2 },
+	],
+})
+
+export const router = createRouter({
+	routes,
+	// bar stays static unless its chrome callbacks are wired in.
+	transitions: { chrome: bar.chrome, timeoutMs: 800 },
+})
+```
+
+```svelte
+<!-- App.svelte -->
+<script lang='ts'>
+	import { Bar } from '@xzsv/bar'
+	import { router } from './routes.svelte.ts'
+</script>
+
+<Bar {router == undefined ? undefined : { bar }} />
+```
+
+Realistic shape:
+
+```svelte
+<Bar {bar} variant='floating'>
+	{#snippet start()}
+		<button onclick={() => router.navigate(-1)}>◀</button>
+	{/snippet}
+	{#snippet end()}
+		<span>{gold}</span>
+	{/snippet}
+	<!-- center defaults to the section title; pass a `center` snippet to override -->
+</Bar>
+```
+
+## How morphing works
+
+Every navigation dispatches chrome `enter` to the bar root (depth −1,
+same batch, same `timeoutMs` as route transitions). Bar resolves the
+incoming section from the pathname, renders the old title into an
+out-of-flow leave layer, animates both layers with the morph preset,
+and resolves when they settle. A navigation is not "done" until the
+bar is done.
+
+Navigating within a section (`/hub` → `/hub/ember`) swaps nothing: the
+morph is skipped entirely.
+
+## Styling contract
+
+Bar ships scoped CSS driven by custom properties — no pipeline, no
+codegen. Override the variables anywhere outside the bar:
+
+| Variable       | Default   | Role                       |
+| -------------- | --------- | -------------------------- |
+| `--bar-bg`     | `#fff`    | background                 |
+| `--bar-fg`     | `inherit` | text color                 |
+| `--bar-height` | `56px`    | min height                 |
+| `--bar-pad`    | `20px`    | inline padding             |
+| `--bar-gap`    | `12px`    | region and content gap     |
+| `--bar-radius` | `0px`     | corner radius              |
+| `--bar-inset`  | `0`       | margin (the floating look) |
+| `--bar-shadow` | `none`    | box shadow                 |
+
+`variant="floating"` sets radius `16px`, an inset, and a soft shadow —
+the rounded pill that floats with space above the screen edge.
+`variant="tucked"` (default) is full width and flat.
+
+`unstyled` drops every bar style; the `class` prop still applies, so
+your own classes drive everything.
+
+## Out of scope
+
+- Layout persistence — already guaranteed by the router's dual tree.
+- Shared-element flight — use the View Transitions API.
+- Animation features — bar composes presets; it is not an engine.
+- SSR — SPA-only, like the rest of the suite.
+- `@xzsv/load` — pass loader state in through your own snippets.
+
+## Source-shipping
+
+The npm export is raw Svelte/TS source (`./src/index.ts`); your Svelte
+compiler compiles it. No dist, no build step, no Vite plugin.
