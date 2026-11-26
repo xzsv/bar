@@ -4,6 +4,7 @@
 	"description": "Persistent HUD bar whose contents morph with route changes, built on @xzsv/router chrome transitions and @xzsv/animate presets",
 	"type": "module",
 	"license": "MIT",
+	"author": "Umar Alfarouk",
 	"exports": "./src/index.ts",
 	"files": [
 		"src"
