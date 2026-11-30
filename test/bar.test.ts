@@ -12,6 +12,8 @@ import {
 	setupBarRouter,
 	setupDynRouter,
 	setupLateRouter,
+	setupZoneRouter,
+	zoneBar,
 } from './bar-router.svelte.ts'
 import BarHarness from './BarHarness.svelte'
 
@@ -109,6 +111,43 @@ test('function titles resolve from route params and morph on param change', asyn
 	api.navigate('/hub/glass')
 	await sleep(150)
 	expect(document.querySelector('[data-bar-layer]')?.textContent?.trim()).toBe('Hub: glass')
+})
+
+test('a section written with a :name segment takes the detail routes of its own', async () => {
+	history.pushState({}, '', 'http://localhost/hub')
+	setupZoneRouter()
+	const target = document.body.appendChild(document.createElement('div'))
+	instance = mount(BarHarness, { target, props: { useZone: true } }) as unknown as Record<
+		string,
+		unknown
+	>
+	const layer = () => document.querySelector('[data-bar-layer]')?.textContent?.trim()
+	await sleep(60)
+	await untilIdle()
+	expect(layer()).toBe('Hub')
+	expect(zoneBar.current?.match).toBe('/hub')
+
+	// The list gives way to the zone: another section, with an order of its own.
+	api.navigate('/hub/ember')
+	await untilIdle()
+	expect(globalThis.location.pathname).toBe('/hub/ember')
+	expect(layer()).toBe('ember')
+	expect(zoneBar.current).toMatchObject({ match: '/hub/:zone', order: 2 })
+
+	// Zone to zone stays inside the detail section; the title changes alone.
+	api.navigate('/hub/glass')
+	await untilIdle()
+	expect(layer()).toBe('glass')
+	expect(zoneBar.current?.match).toBe('/hub/:zone')
+
+	// Back to the list, and out of every section.
+	api.navigate('/hub')
+	await untilIdle()
+	expect(layer()).toBe('Hub')
+	api.navigate('/battle')
+	await untilIdle()
+	expect(zoneBar.current).toBeNull()
+	expect(layer()).toBeUndefined()
 })
 
 test('retitle morphs when a title changes without a navigation', async () => {

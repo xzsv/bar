@@ -65,6 +65,27 @@ export function setupDynRouter(): void {
 	})
 }
 
+// A detail route as a section of its own, written with a `:name` segment.
+export const zoneBar = createBar({
+	sections: [
+		{ match: '/hub', title: 'Hub', order: 1 },
+		{ match: '/hub/:zone', title: ({ params }) => params.zone ?? '', order: 2 },
+	],
+	params: () => api.route.params as Record<string, string>,
+})
+
+export function setupZoneRouter(): void {
+	api = createRouter({
+		routes: {
+			layout: TLayout,
+			'/hub': THub,
+			'/hub/:zone': THub,
+			'/battle': TBattle,
+		},
+		transitions: { chrome: zoneBar.chrome, timeoutMs: 200 },
+	})
+}
+
 // A title that changes while the route stays put: its data arrives late.
 export const late = { chapter: 'Loading…' }
 export const lateBar = createBar({ sections: [{ match: '/hub', title: () => late.chapter }] })

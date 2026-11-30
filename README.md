@@ -5,8 +5,8 @@ A persistent HUD bar whose contents morph with route changes. Built on
 [@xzsv/animate](https://github.com/xzsv/animate) presets.
 
 The boundary this package defends: **the router orchestrates, animate
-choreographs, bar composes.** Bar owns no animation logic and no route
-matching beyond segment prefixes.
+choreographs, bar composes.** Bar owns no animation logic, and no route
+matching beyond finding the section a pathname belongs to.
 
 ## Use it
 
@@ -21,16 +21,17 @@ the nearest `node_modules`, which can duplicate the router (two
 `resolve.dedupe`:
 
 ```ts
-resolve: {
-	dedupe: ;
-	;[
-		'svelte',
-		'@xzsv/router',
-		'@xzsv/load',
-		'@xzsv/animate',
-		'@xzsv/bar',
-	]
-}
+export default defineConfig({
+	resolve: {
+		dedupe: [
+			'svelte',
+			'@xzsv/router',
+			'@xzsv/load',
+			'@xzsv/animate',
+			'@xzsv/bar',
+		],
+	},
+})
 ```
 
 Declare sections and wire the chrome callbacks so the morph joins the
@@ -84,6 +85,46 @@ Realistic shape:
 	<!-- center defaults to the section title; pass a `center` snippet to override -->
 </Bar>
 ```
+
+### Which section a pathname belongs to
+
+`match` is a pathname prefix, compared per segment and written as the
+router writes a route:
+
+| `match`       | Fits                                                | Never    |
+| ------------- | --------------------------------------------------- | -------- |
+| `/hub`        | `/hub`, `/hub/ember`, `/hub/ember/edit`             | `/hubb`  |
+| `/story/:id`  | `/story/macan`, `/story/macan/para-1`               | `/story` |
+| `/docs/*rest` | `/docs`, `/docs/a/b`                                | `/doc`   |
+| `*rest`       | every pathname, as a route of that name catches all |          |
+| `/`           | `/` alone                                           | `/hub`   |
+
+Of the sections that fit a pathname, the one with the most segments
+before a `*` wins, then the one with the fewest `:` and `*`, then the
+first declared. So `/story/:id` takes a chapter from `/story`, and
+`/hub/ember/edit` takes one zone from `/hub/:zone/edit`.
+
+A detail route may be a section of its own, with a title and an `order`
+of its own:
+
+```ts
+sections: ;
+;[
+	{ match: '/story', title: 'Story', order: 3 },
+	{
+		match: '/story/:id',
+		title: ({ params }) => chapterTitle(params.id),
+		order: 4,
+	},
+]
+```
+
+A list and its details may also share one section, when only the title
+is to change (the `/hub` section above): the title is a function of the
+params, and a changed title inside a section morphs like a section
+change. What that way cannot give the detail is an `order` of its own.
+
+When no section fits, the bar shows nothing in its center.
 
 ## How morphing works
 

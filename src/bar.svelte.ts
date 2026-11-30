@@ -4,7 +4,13 @@ import { tick } from 'svelte'
 
 /**
  * A named region of the app. `match` is a pathname prefix compared per
- * segment: `'/hub'` matches `/hub` and `/hub/ember`, never `/hubb`.
+ * segment, written as the router writes a route: `'/hub'` fits `/hub`
+ * and `/hub/ember`, never `/hubb`; `:name` fits any one segment, so
+ * `'/story/:id'` fits `/story/macan`; `*rest` fits all that is left,
+ * so `'*rest'` fits every pathname, as a route of that name catches
+ * all; `/` fits the root alone. Of the sections that fit a pathname,
+ * the one with the most segments before a `*` wins, then the one with
+ * the fewest `:` and `*`, then the first declared.
  * `order` is app-side data for direction-aware presets (see
  * `slide({ order })` in @xzsv/animate); bar itself never reads it.
  *
@@ -63,15 +69,42 @@ export interface BarApi extends BarState {
 	retitle: () => Promise<void>
 }
 
-/** Segment-aware longest-prefix match over the section list. */
+/** The segments of a pattern or a pathname; `/` has none. */
+const segmentsOf = (path: string): string[] => path.split('/').filter((part) => part !== '')
+
+/**
+ * How the `match` of a section fits a pathname, or `null` when it does
+ * not: `depth` is the number of segments before a `*`, and `wild` the
+ * number of `:` and `*` among them. A `*` ends the pattern.
+ */
+function fit(pattern: string, pathname: string): { depth: number; wild: number } | null {
+	const want = segmentsOf(pattern)
+	const have = segmentsOf(pathname)
+	let wild = 0
+	for (const [index, part] of want.entries()) {
+		if (part.startsWith('*')) return { depth: index, wild: wild + 1 }
+		if (part.startsWith(':')) {
+			if (index >= have.length) return null
+			wild++
+		} else if (part !== have[index]) return null
+	}
+	return want.length === 0 && have.length > 0 ? null : { depth: want.length, wild }
+}
+
+/** The section a pathname belongs to, as `BarSection` tells the order of it. */
 export function matchSection(
 	sections: readonly BarSection[],
 	pathname: string,
 ): BarSection | null {
 	let best: BarSection | null = null
+	let rank: [number, number] | null = null
 	for (const section of sections) {
-		const hit = pathname === section.match || pathname.startsWith(`${section.match}/`)
-		if (hit && (!best || section.match.length > best.match.length)) best = section
+		const got = fit(section.match, pathname)
+		if (got === null) continue
+		if (rank === null || got.depth > rank[0] || (got.depth === rank[0] && got.wild < rank[1])) {
+			best = section
+			rank = [got.depth, got.wild]
+		}
 	}
 	return best
 }

@@ -1,7 +1,7 @@
 <script lang='ts'>
 	import { Router } from '@xzsv/router'
 	import { Bar } from '../src/index.ts'
-	import { api, bar, dynBar, lateBar } from './bar-router.svelte.ts'
+	import { api, bar, dynBar, lateBar, zoneBar } from './bar-router.svelte.ts'
 
 	// createRouter must run before <Router> mounts; the test calls
 	// setupBarRouter() before mounting this component.
@@ -13,18 +13,20 @@
 		class: cls = '',
 		useDyn = false,
 		useLate = false,
+		useZone = false,
 	}: {
 		variant?: 'tucked' | 'floating'
 		unstyled?: boolean
 		class?: string
 		useDyn?: boolean
 		useLate?: boolean
+		useZone?: boolean
 	} = $props()
 </script>
 
 <Router />
 <Bar
-	bar={useLate ? lateBar : useDyn ? dynBar : bar}
+	bar={useLate ? lateBar : useZone ? zoneBar : useDyn ? dynBar : bar}
 	{variant}
 	{unstyled}
 	class={cls}

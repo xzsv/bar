@@ -4,7 +4,8 @@
  *
  * The boundary this package defends: the router orchestrates, animate
  * supplies choreography, and bar is the composition — it owns no
- * animation logic and no route matching beyond segment prefixes. Wire
+ * animation logic and no route matching beyond finding the section a
+ * pathname belongs to. Wire
  * its `chrome` callbacks into `createRouter({ transitions })` so the
  * morph joins the router's transition batch.
  */
